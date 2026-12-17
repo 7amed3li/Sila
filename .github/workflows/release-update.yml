@@ -38,6 +38,7 @@ jobs:
     env:
       FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
       UPDATE_FUNCTION_URL: ${{ secrets.UPDATE_FUNCTION_URL }}
+      HAS_FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
       UPDATE_FUNCTION_TOKEN: ${{ secrets.UPDATE_FUNCTION_TOKEN }}
 
     steps:
@@ -138,7 +139,7 @@ jobs:
           files: ${{ steps.release_meta.outputs.apk_name }}
 
       - name: Auth with Google Cloud
-        if: ${{ env.FIREBASE_PROJECT_ID != '' && secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+        if: ${{ env.FIREBASE_PROJECT_ID != '' && env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true' }}
         id: auth
         uses: google-github-actions/auth@v2
         with:
@@ -146,7 +147,7 @@ jobs:
           token_format: access_token
 
       - name: Update Firebase Remote Config
-        if: ${{ env.FIREBASE_PROJECT_ID != '' && secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+        if: ${{ env.FIREBASE_PROJECT_ID != '' && env.HAS_FIREBASE_SERVICE_ACCOUNT == 'true' }}
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
