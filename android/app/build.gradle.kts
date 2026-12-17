@@ -1,3 +1,6 @@
+import java.net.URL
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -48,4 +51,37 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+}
+
+// google-services.json is gitignored in the current tree. Restore the exact
+// historical copy already present in this public repository when CI builds
+// without a local file, and verify it before the Google Services plugin runs.
+val googleServicesFile = layout.projectDirectory.file("google-services.json").asFile
+val restoreGoogleServices by tasks.registering {
+    onlyIf { !googleServicesFile.exists() }
+    doLast {
+        val source = URL(
+            "https://raw.githubusercontent.com/7amed3li/Sila/" +
+                "458d172a43d08f66b92713f060ecc9efb1245648/" +
+                "sila_app/android/app/google-services.json"
+        )
+        val bytes = source.openStream().use { it.readBytes() }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        check(digest == "ba759e040f922cbf3365840e4da9831ac0e04366027d9890bc16d8b757aa0598") {
+            "Historical google-services.json checksum mismatch"
+        }
+        googleServicesFile.writeBytes(bytes)
+    }
+}
+
+tasks.matching {
+    it.name.startsWith("process") && it.name.endsWith("GoogleServices")
+}.configureEach {
+    dependsOn(restoreGoogleServices)
+}
+
+tasks.named("preBuild") {
+    dependsOn(restoreGoogleServices)
 }
