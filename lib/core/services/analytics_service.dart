@@ -1,4 +1,5 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'analytics_service.g.dart';
@@ -144,26 +145,105 @@ class AnalyticsService {
     );
   }
 
-  Future<void> logUpdateDialogShown({required int newVersion}) async {
+  Future<Map<String, Object>> _updateParameters({
+    required int targetVersionBuild,
+    bool? isForced,
+    String? stage,
+    String? errorType,
+    int? statusCode,
+  }) async {
+    final packageInfo = await PackageInfo.fromPlatform();
+    return {
+      'current_version_name': packageInfo.version,
+      'current_version_build': int.tryParse(packageInfo.buildNumber) ?? 0,
+      'target_version_build': targetVersionBuild,
+      // Keep the original parameter so existing reports remain comparable.
+      'new_version': targetVersionBuild,
+      if (isForced != null) 'is_forced': isForced ? 1 : 0,
+      if (stage != null) 'stage': stage,
+      if (errorType != null) 'error_type': errorType,
+      if (statusCode != null) 'status_code': statusCode,
+    };
+  }
+
+  Future<void> logUpdateDialogShown({
+    required int newVersion,
+    bool? isForced,
+  }) async {
     await _analytics.logEvent(
       name: 'update_dialog_shown',
-      parameters: {'new_version': newVersion},
+      parameters: await _updateParameters(
+        targetVersionBuild: newVersion,
+        isForced: isForced,
+      ),
     );
   }
 
-  Future<void> logUpdateAccepted() async =>
-      _analytics.logEvent(name: 'update_accepted');
-  Future<void> logUpdateDismissed() async =>
-      _analytics.logEvent(name: 'update_dismissed');
-  Future<void> logUpdateDownloadStart() async =>
-      _analytics.logEvent(name: 'update_download_start');
-  Future<void> logUpdateDownloadComplete() async =>
-      _analytics.logEvent(name: 'update_download_complete');
+  Future<void> logUpdateAccepted({
+    required int targetVersionBuild,
+    bool? isForced,
+  }) async =>
+      _analytics.logEvent(
+        name: 'update_accepted',
+        parameters: await _updateParameters(
+          targetVersionBuild: targetVersionBuild,
+          isForced: isForced,
+        ),
+      );
 
-  Future<void> logUpdateDownloadFailed({required String error}) async {
+  Future<void> logUpdateDismissed({
+    required int targetVersionBuild,
+    bool? isForced,
+  }) async =>
+      _analytics.logEvent(
+        name: 'update_dismissed',
+        parameters: await _updateParameters(
+          targetVersionBuild: targetVersionBuild,
+          isForced: isForced,
+        ),
+      );
+
+  Future<void> logUpdateDownloadStart({
+    required int targetVersionBuild,
+  }) async =>
+      _analytics.logEvent(
+        name: 'update_download_start',
+        parameters:
+            await _updateParameters(targetVersionBuild: targetVersionBuild),
+      );
+
+  Future<void> logUpdateDownloadComplete({
+    required int targetVersionBuild,
+  }) async =>
+      _analytics.logEvent(
+        name: 'update_download_complete',
+        parameters:
+            await _updateParameters(targetVersionBuild: targetVersionBuild),
+      );
+
+  Future<void> logUpdateInstallOpened({
+    required int targetVersionBuild,
+  }) async =>
+      _analytics.logEvent(
+        name: 'update_install_opened',
+        parameters:
+            await _updateParameters(targetVersionBuild: targetVersionBuild),
+      );
+
+  Future<void> logUpdateDownloadFailed({
+    required int targetVersionBuild,
+    required String stage,
+    required String errorType,
+    int? statusCode,
+  }) async {
     await _analytics.logEvent(
       name: 'update_download_failed',
-      parameters: {'error': error},
+      parameters: await _updateParameters(
+        targetVersionBuild: targetVersionBuild,
+        stage: stage,
+        errorType: errorType,
+        statusCode: statusCode,
+      ),
     );
   }
 

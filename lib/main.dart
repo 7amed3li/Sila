@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +41,13 @@ void main() async {
       ..reset()
       ..start();
     await Firebase.initializeApp();
+    await FirebaseCrashlytics.instance
+        .setCrashlyticsCollectionEnabled(kReleaseMode);
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    ui.PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
     phaseSw.stop();
     final firebaseMs = phaseSw.elapsedMilliseconds;
     debugPrint('⏱ [BENCHMARK] 2. Firebase.initializeApp(): ${firebaseMs}ms');
@@ -105,6 +114,9 @@ void main() async {
     );
     debugPrint('🚩 [main.dart] runApp completed');
   } catch (e, s) {
+    try {
+      await FirebaseCrashlytics.instance.recordError(e, s, fatal: true);
+    } catch (_) {}
     debugPrint('❌ [main.dart] FATAL CRASH before runApp: $e\nStack: $s');
     runApp(
       MaterialApp(

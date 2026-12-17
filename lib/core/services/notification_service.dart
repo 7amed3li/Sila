@@ -1836,7 +1836,8 @@ class NotificationService {
         releaseNotes: message.data['release_notes']?.toString() ?? '',
       );
 
-      await analytics.logUpdateDialogShown(newVersion: version);
+      await analytics.logUpdateDialogShown(
+          newVersion: version, isForced: result.isForced);
 
       await showDialog<void>(
         context: context,

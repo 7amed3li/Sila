@@ -28,6 +28,7 @@ class UpdateService {
   /// Original foreground download (used by dialog progress)
   Future<void> downloadAndInstall({
     required String apkUrl,
+    required int targetVersionBuild,
     required BuildContext context,
     required Function(double) onProgress,
     required Function(String) onError,
@@ -51,7 +52,8 @@ class UpdateService {
     final file = File(savePath);
     if (await file.exists()) await file.delete();
 
-    await analytics.logUpdateDownloadStart();
+    await analytics.logUpdateDownloadStart(
+        targetVersionBuild: targetVersionBuild);
 
     try {
       final dio = Dio();
@@ -62,22 +64,42 @@ class UpdateService {
           if (total > 0) onProgress(received / total);
         },
       );
-      await analytics.logUpdateDownloadComplete();
+      await analytics.logUpdateDownloadComplete(
+          targetVersionBuild: targetVersionBuild);
       final result = await OpenFile.open(savePath);
-      if (result.type != ResultType.done) {
+      if (result.type == ResultType.done) {
+        await analytics.logUpdateInstallOpened(
+          targetVersionBuild: targetVersionBuild,
+        );
+      } else {
+        await analytics.logUpdateDownloadFailed(
+          targetVersionBuild: targetVersionBuild,
+          stage: 'install_open',
+          errorType: result.type.name,
+        );
         onError('فشل فتح ملف التثبيت: ${result.message}');
       }
     } on DioException catch (e) {
-      await analytics.logUpdateDownloadFailed(error: e.message ?? 'unknown');
+      await analytics.logUpdateDownloadFailed(
+          targetVersionBuild: targetVersionBuild,
+          stage: 'download',
+          errorType: e.type.name,
+          statusCode: e.response?.statusCode);
       onError('فشل التحميل، تحقق من الاتصال بالإنترنت');
     } catch (e) {
-      await analytics.logUpdateDownloadFailed(error: e.toString());
+      await analytics.logUpdateDownloadFailed(
+          targetVersionBuild: targetVersionBuild,
+          stage: 'download',
+          errorType: e.runtimeType.toString());
       onError('حدث خطأ غير متوقع أثناء التحميل');
     }
   }
 
   /// Background download — runs with notification, user can use app freely
-  Future<void> downloadInBackground({required String apkUrl}) async {
+  Future<void> downloadInBackground({
+    required String apkUrl,
+    required int targetVersionBuild,
+  }) async {
     final locale = _currentLocale;
 
     final normalizedUrl = apkUrl.trim();
@@ -89,6 +111,10 @@ class UpdateService {
         errorType: 'url',
         withRetry: false,
       );
+      await analytics.logUpdateDownloadFailed(
+          targetVersionBuild: targetVersionBuild,
+          stage: 'validate_url',
+          errorType: 'invalid_url');
       return;
     }
 
@@ -103,6 +129,10 @@ class UpdateService {
           errorType: 'permission',
           withRetry: false,
         );
+        await analytics.logUpdateDownloadFailed(
+            targetVersionBuild: targetVersionBuild,
+            stage: 'permission',
+            errorType: 'install_permission_denied');
         return;
       }
     }
@@ -116,6 +146,10 @@ class UpdateService {
         errorType: 'storage',
         withRetry: false,
       );
+      await analytics.logUpdateDownloadFailed(
+          targetVersionBuild: targetVersionBuild,
+          stage: 'storage',
+          errorType: 'external_storage_unavailable');
       return;
     }
 
@@ -128,7 +162,8 @@ class UpdateService {
       percent: 0,
     );
 
-    await analytics.logUpdateDownloadStart();
+    await analytics.logUpdateDownloadStart(
+        targetVersionBuild: targetVersionBuild);
 
     var retries = 0;
     while (retries < _maxRetries) {
@@ -165,13 +200,18 @@ class UpdateService {
           locale: locale,
           apkPath: savePath,
         );
-        await analytics.logUpdateDownloadComplete();
+        await analytics.logUpdateDownloadComplete(
+            targetVersionBuild: targetVersionBuild);
         return;
       } on DioException catch (e) {
         retries++;
         debugPrint('Download attempt $retries failed: ${e.message}');
 
         if (e.type == DioExceptionType.cancel) {
+          await analytics.logUpdateDownloadFailed(
+              targetVersionBuild: targetVersionBuild,
+              stage: 'download',
+              errorType: 'cancelled');
           return; // User cancelled
         }
 
@@ -185,6 +225,11 @@ class UpdateService {
             errorType: 'storage',
             withRetry: false,
           );
+          await analytics.logUpdateDownloadFailed(
+              targetVersionBuild: targetVersionBuild,
+              stage: 'storage',
+              errorType: 'storage',
+              statusCode: e.response?.statusCode);
           return;
         }
 
@@ -197,6 +242,11 @@ class UpdateService {
             downloadUrl: normalizedUrl,
             withRetry: false,
           );
+          await analytics.logUpdateDownloadFailed(
+              targetVersionBuild: targetVersionBuild,
+              stage: 'download',
+              errorType: 'url',
+              statusCode: e.response?.statusCode);
           return;
         }
 
@@ -239,7 +289,10 @@ class UpdateService {
       downloadUrl: normalizedUrl,
       withRetry: true,
     );
-    await analytics.logUpdateDownloadFailed(error: 'Max retries exceeded');
+    await analytics.logUpdateDownloadFailed(
+        targetVersionBuild: targetVersionBuild,
+        stage: 'download',
+        errorType: 'max_retries_exceeded');
   }
 
   /// Download with resume support (Range header for partial files)

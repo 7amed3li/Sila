@@ -91,7 +91,10 @@ class _UpdateDialogState extends State<UpdateDialog> {
           if (!widget.updateResult.isForced)
             TextButton(
               onPressed: () async {
-                await widget.analyticsService.logUpdateDismissed();
+                await widget.analyticsService.logUpdateDismissed(
+                  targetVersionBuild: widget.updateResult.latestVersion,
+                  isForced: widget.updateResult.isForced,
+                );
                 if (mounted) Navigator.of(context).pop();
               },
               child: Text(
@@ -129,7 +132,10 @@ class _UpdateDialogState extends State<UpdateDialog> {
   }
 
   void _startBackgroundDownload() async {
-    await widget.analyticsService.logUpdateAccepted();
+    await widget.analyticsService.logUpdateAccepted(
+      targetVersionBuild: widget.updateResult.latestVersion,
+      isForced: widget.updateResult.isForced,
+    );
 
     // Close dialog immediately
     if (mounted) Navigator.of(context).pop();
@@ -163,6 +169,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
     // Start background download
     widget.updateService.downloadInBackground(
       apkUrl: widget.updateResult.apkUrl,
+      targetVersionBuild: widget.updateResult.latestVersion,
     );
   }
 }

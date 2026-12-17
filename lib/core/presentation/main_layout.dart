@@ -230,7 +230,10 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     final result = await remoteConfig.checkForUpdate(currentVersion);
     if (!result.hasUpdate || !mounted) return;
 
-    await analytics.logUpdateDialogShown(newVersion: result.latestVersion);
+    await analytics.logUpdateDialogShown(
+      newVersion: result.latestVersion,
+      isForced: result.isForced,
+    );
 
     showDialog<void>(
       context: context,
